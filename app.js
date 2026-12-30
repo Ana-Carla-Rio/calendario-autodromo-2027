@@ -1,6 +1,6 @@
 const ANO = 2027;
 
-const MESES_FULL = [
+const MESES_NOMES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
 ];
@@ -12,7 +12,7 @@ const MESES_CURTOS = [
 
 const state = {
   eventos: [],
-  mesIndex: 0, // 0 = Janeiro ... 11 = Dezembro
+  mes: "todos", // "todos" ou "01".."12"
   categoria: "Todas",
   busca: ""
 };
@@ -22,232 +22,170 @@ function dataUTC(iso) {
   return new Date(Date.UTC(y, m - 1, d));
 }
 
-function toISO(date) {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function diasNoPeriodo(inicio, fim) {
+  return Math.round((dataUTC(fim) - dataUTC(inicio)) / 86400000) + 1;
 }
 
-function addDays(date, days) {
-  const copy = new Date(date.getTime());
-  copy.setUTCDate(copy.getUTCDate() + days);
-  return copy;
+function textoDuracao(inicio, fim) {
+  const dias = diasNoPeriodo(inicio, fim);
+  if (dias >= 20) return "Evento de longa duração";
+  return dias === 1 ? "1 dia de evento" : `${dias} dias de evento`;
 }
 
-function formatarDataBR(iso) {
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
+function formatarDataExtenso(inicio, fim) {
+  const [y1, m1, d1] = inicio.split("-").map(Number);
+  const [y2, m2, d2] = fim.split("-").map(Number);
+  const nomeM1 = MESES_NOMES[m1 - 1].toLowerCase();
+  const nomeM2 = MESES_NOMES[m2 - 1].toLowerCase();
+
+  if (inicio === fim) return `${d1} de ${nomeM1}`;
+  if (y1 === y2 && m1 === m2) {
+    if (d2 - d1 === 1) return `${d1} e ${d2} de ${nomeM1}`;
+    return `${d1} a ${d2} de ${nomeM1}`;
+  }
+  return `${d1} de ${nomeM1} a ${d2} de ${nomeM2}`;
 }
 
-function calcularDias(inicio, fim) {
-  const diff = Math.round((dataUTC(fim) - dataUTC(inicio)) / 86400000) + 1;
-  return diff === 1 ? "1 dia" : `${diff} dias`;
-}
-
-function bandClass(categoria) {
+function themeClass(categoria) {
   const mapa = {
-    "Automobilismo": "band-auto",
-    "Festival / Show": "band-festival",
-    "Festival": "band-moto",
-    "Track Day / Evento": "band-track",
-    "Locação / Pista": "band-locacao",
-    "Feriado": "band-feriado"
+    "Automobilismo": "theme-auto",
+    "Festival / Show": "theme-festival",
+    "Locação / Pista": "theme-locacao",
+    "Track Day / Evento": "theme-track",
+    "Festival": "theme-tematico",
+    "Feriado": "theme-feriado"
   };
-  return mapa[categoria] || "band-outro";
+  return mapa[categoria] || "theme-auto";
 }
 
-function ordenarEventos(lista) {
-  return [...lista].sort((a, b) => {
-    const cmpInicio = a.inicio.localeCompare(b.inicio);
-    if (cmpInicio !== 0) return cmpInicio;
-    return b.fim.localeCompare(a.fim);
-  });
+function eventoNoMes(ev, mesStr) {
+  if (mesStr === "todos") return true;
+  const inicioMes = `${ANO}-${mesStr}-01`;
+  const ultimoDia = new Date(Date.UTC(ANO, Number(mesStr), 0)).getUTCDate();
+  const fimMes = `${ANO}-${mesStr}-${String(ultimoDia).padStart(2, "0")}`;
+  return ev.inicio <= fimMes && ev.fim >= inicioMes;
 }
 
 function filtrarEventos() {
   const termo = state.busca.trim().toLowerCase();
-  return ordenarEventos(
-    state.eventos.filter((ev) => {
-      const matchCat = state.categoria === "Todas" || ev.categoria === state.categoria;
-      const matchBusca =
+  return state.eventos
+    .filter((ev) => {
+      const okCat = state.categoria === "Todas" || ev.categoria === state.categoria;
+      const okMes = eventoNoMes(ev, state.mes);
+      const okBusca =
         !termo ||
         ev.titulo.toLowerCase().includes(termo) ||
         ev.categoria.toLowerCase().includes(termo);
-      return matchCat && matchBusca;
+      return okCat && okMes && okBusca;
     })
-  );
-}
-
-// Gera as semanas (Segunda a Domingo) que cobrem o mês selecionado
-function gerarSemanasDoMes(ano, mesIndex) {
-  const primeiroDia = new Date(Date.UTC(ano, mesIndex, 1));
-  const ultimoDia = new Date(Date.UTC(ano, mesIndex + 1, 0));
-
-  // Converte domingo (0) para 6, segunda (1) para 0 ...
-  const offsetInicio = (primeiroDia.getUTCDay() + 6) % 7;
-  const cursorInicial = addDays(primeiroDia, -offsetInicio);
-
-  const offsetFim = 6 - ((ultimoDia.getUTCDay() + 6) % 7);
-  const limiteFinal = addDays(ultimoDia, offsetFim);
-
-  const semanas = [];
-  let cursor = cursorInicial;
-
-  while (cursor <= limiteFinal) {
-    const dias = [];
-    for (let i = 0; i < 7; i++) {
-      dias.push(addDays(cursor, i));
-    }
-    semanas.push(dias);
-    cursor = addDays(cursor, 7);
-  }
-
-  return semanas;
-}
-
-// Posiciona faixas em raias (linhas) sem sobreposição dentro da mesma semana
-function alocarRaias(eventosSemana) {
-  const raias = []; // cada raia guarda a maior coluna ocupada
-  const posicionados = [];
-
-  for (const item of eventosSemana) {
-    let raiaIdx = raias.findIndex((fimCol) => item.colInicio > fimCol);
-    if (raiaIdx === -1) {
-      raiaIdx = raias.length;
-      raias.push(item.colFim);
-    } else {
-      raias[raiaIdx] = item.colFim;
-    }
-    posicionados.push({ ...item, raia: raiaIdx });
-  }
-
-  return { posicionados, totalRaias: raias.length };
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 
 function abrirModal(ev) {
   const modal = document.getElementById("eventModal");
+  const card = document.getElementById("modalCard");
   const chip = document.getElementById("modalChip");
   const title = document.getElementById("modalTitle");
   const dates = document.getElementById("modalDates");
   const duration = document.getElementById("modalDuration");
 
-  if (!modal) return;
-
-  chip.className = `chip ${bandClass(ev.categoria)}`;
+  card.className = `modal-card ${themeClass(ev.categoria)}`;
   chip.textContent = ev.categoria;
   title.textContent = ev.titulo;
-  dates.textContent =
-    ev.inicio === ev.fim
-      ? `Data: ${formatarDataBR(ev.inicio)}`
-      : `Período: ${formatarDataBR(ev.inicio)} a ${formatarDataBR(ev.fim)}`;
-  duration.textContent = `Duração: ${calcularDias(ev.inicio, ev.fim)}`;
+  dates.textContent = `Período: ${formatarDataExtenso(ev.inicio, ev.fim)}`;
+  duration.textContent = `Duração: ${diasNoPeriodo(ev.inicio, ev.fim)} dia(s)`;
 
   modal.classList.remove("hidden");
 }
 
 function fecharModal() {
-  const modal = document.getElementById("eventModal");
-  if (modal) modal.classList.add("hidden");
+  document.getElementById("eventModal")?.classList.add("hidden");
 }
 
-function renderMonthList() {
-  const monthList = document.getElementById("monthList");
-  if (!monthList) return;
+function renderMonthButtons() {
+  const list = document.getElementById("monthList");
+  if (!list) return;
+  list.innerHTML = "";
 
-  monthList.innerHTML = "";
+  const btnTodos = document.createElement("button");
+  btnTodos.type = "button";
+  btnTodos.className = `month-btn wide${state.mes === "todos" ? " active" : ""}`;
+  btnTodos.textContent = "Todos os meses";
+  btnTodos.addEventListener("click", () => {
+    state.mes = "todos";
+    render();
+  });
+  list.appendChild(btnTodos);
+
   MESES_CURTOS.forEach((nome, idx) => {
+    const mesStr = String(idx + 1).padStart(2, "0");
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `month-btn${idx === state.mesIndex ? " active" : ""}`;
+    btn.className = `month-btn${state.mes === mesStr ? " active" : ""}`;
     btn.textContent = nome;
     btn.addEventListener("click", () => {
-      state.mesIndex = idx;
+      state.mes = mesStr;
       render();
     });
-    monthList.appendChild(btn);
+    list.appendChild(btn);
   });
 }
 
 function render() {
-  const grid = document.getElementById("calendarGrid");
-  const label = document.getElementById("currentMonthLabel");
+  renderMonthButtons();
+
+  const grid = document.getElementById("cardsGrid");
+  const pageTitle = document.getElementById("pageTitle");
+  const monthPill = document.getElementById("currentMonthPill");
   const statusText = document.getElementById("statusText");
 
-  if (!grid || !label || !statusText) return;
+  const lista = filtrarEventos();
 
-  label.textContent = `${MESES_FULL[state.mesIndex]} ${ANO}`;
-  renderMonthList();
+  if (state.mes === "todos") {
+    pageTitle.textContent = "Todos os eventos de 2027";
+    monthPill.textContent = "Ano todo";
+  } else {
+    const nomeMes = MESES_NOMES[Number(state.mes) - 1];
+    pageTitle.textContent = `${nomeMes} de ${ANO}`;
+    monthPill.textContent = `${nomeMes}`;
+  }
 
-  const eventosFiltrados = filtrarEventos();
-  const semanas = gerarSemanasDoMes(ANO, state.mesIndex);
-
-  const inicioMesISO = toISO(new Date(Date.UTC(ANO, state.mesIndex, 1)));
-  const fimMesISO = toISO(new Date(Date.UTC(ANO, state.mesIndex + 1, 0)));
-  const countMes = eventosFiltrados.filter(
-    (ev) => ev.inicio <= fimMesISO && ev.fim >= inicioMesISO
-  ).length;
-
-  statusText.textContent = `${countMes} evento(s) em ${MESES_FULL[state.mesIndex]} de ${ANO}`;
-
+  statusText.textContent = `${lista.length} evento(s) encontrado(s)`;
   grid.innerHTML = "";
 
-  for (const dias of semanas) {
-    const weekRow = document.createElement("div");
-    weekRow.className = "week-row";
-
-    dias.forEach((d, idx) => {
-      const cell = document.createElement("div");
-      const inMonth = d.getUTCMonth() === state.mesIndex;
-      cell.className = `day-cell${inMonth ? "" : " out-month"}${idx >= 5 ? " weekend" : ""}`;
-
-      const num = document.createElement("div");
-      num.className = "day-num";
-      num.textContent = d.getUTCDate();
-
-      cell.appendChild(num);
-      weekRow.appendChild(cell);
-    });
-
-    const weekStartISO = toISO(dias[0]);
-    const weekEndISO = toISO(dias[6]);
-
-    const eventosSemana = eventosFiltrados
-      .filter((ev) => ev.inicio <= weekEndISO && ev.fim >= weekStartISO)
-      .map((ev) => {
-        const effStart = ev.inicio > weekStartISO ? ev.inicio : weekStartISO;
-        const effEnd = ev.fim < weekEndISO ? ev.fim : weekEndISO;
-        const colInicio = Math.round((dataUTC(effStart) - dias[0]) / 86400000) + 1;
-        const colFim = Math.round((dataUTC(effEnd) - dias[0]) / 86400000) + 1;
-        return { ev, colInicio, colFim };
-      });
-
-    const { posicionados, totalRaias } = alocarRaias(eventosSemana);
-
-    if (totalRaias > 0) {
-      const minHeight = Math.max(112, 38 + totalRaias * 26);
-      weekRow.style.minHeight = `${minHeight}px`;
-
-      const layer = document.createElement("div");
-      layer.className = "week-events";
-
-      posicionados.forEach(({ ev, colInicio, colFim, raia }) => {
-        const band = document.createElement("button");
-        band.type = "button";
-        band.className = `event-band ${bandClass(ev.categoria)}`;
-        band.style.gridColumn = `${colInicio} / ${colFim + 1}`;
-        band.style.gridRow = String(raia + 1);
-        band.textContent = ev.titulo;
-        band.title = `${ev.titulo} (${formatarDataBR(ev.inicio)} a ${formatarDataBR(ev.fim)})`;
-        band.addEventListener("click", () => abrirModal(ev));
-        layer.appendChild(band);
-      });
-
-      weekRow.appendChild(layer);
-    }
-
-    grid.appendChild(weekRow);
+  if (!lista.length) {
+    const vazio = document.createElement("div");
+    vazio.className = "empty-state";
+    vazio.textContent = "Nenhum evento encontrado para os filtros selecionados.";
+    grid.appendChild(vazio);
+    return;
   }
+
+  lista.forEach((ev) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `flashcard ${themeClass(ev.categoria)}`;
+
+    const chip = document.createElement("span");
+    chip.className = "flash-chip";
+    chip.textContent = ev.categoria;
+
+    const title = document.createElement("h2");
+    title.className = "flash-title";
+    title.textContent = ev.titulo;
+
+    const date = document.createElement("p");
+    date.className = "flash-date";
+    date.textContent = formatarDataExtenso(ev.inicio, ev.fim);
+
+    const dur = document.createElement("p");
+    dur.className = "flash-duration";
+    dur.textContent = textoDuracao(ev.inicio, ev.fim);
+
+    card.append(chip, title, date, dur);
+    card.addEventListener("click", () => abrirModal(ev));
+    grid.appendChild(card);
+  });
 }
 
 function setupListeners() {
@@ -255,18 +193,26 @@ function setupListeners() {
     document.getElementById("sidebar")?.classList.toggle("collapsed");
   });
 
+  document.getElementById("searchInput")?.addEventListener("input", (e) => {
+    state.busca = e.target.value;
+    render();
+  });
+
   document.getElementById("prevMonth")?.addEventListener("click", () => {
-    state.mesIndex = (state.mesIndex + 11) % 12;
+    if (state.mes === "todos") state.mes = "12";
+    else {
+      const n = Number(state.mes) - 1;
+      state.mes = n < 1 ? "todos" : String(n).padStart(2, "0");
+    }
     render();
   });
 
   document.getElementById("nextMonth")?.addEventListener("click", () => {
-    state.mesIndex = (state.mesIndex + 1) % 12;
-    render();
-  });
-
-  document.getElementById("searchInput")?.addEventListener("input", (e) => {
-    state.busca = e.target.value;
+    if (state.mes === "todos") state.mes = "01";
+    else {
+      const n = Number(state.mes) + 1;
+      state.mes = n > 12 ? "todos" : String(n).padStart(2, "0");
+    }
     render();
   });
 
@@ -288,28 +234,18 @@ function setupListeners() {
 
 async function init() {
   setupListeners();
-
   try {
     const resp = await fetch("data/eventos-2027.json");
     if (!resp.ok) throw new Error("Falha ao carregar JSON");
     const dados = await resp.json();
-
     state.eventos = (dados.eventos || []).filter(
-      (ev) =>
-        ev.titulo &&
-        ev.categoria &&
-        /^\d{4}-\d{2}-\d{2}$/.test(ev.inicio) &&
-        /^\d{4}-\d{2}-\d{2}$/.test(ev.fim) &&
-        ev.inicio <= ev.fim
+      (ev) => ev.titulo && ev.categoria && ev.inicio && ev.fim
     );
-
     render();
   } catch (err) {
-    console.error("Erro ao carregar calendário:", err);
-    const statusText = document.getElementById("statusText");
-    if (statusText) {
-      statusText.textContent = "Erro ao carregar data/eventos-2027.json.";
-    }
+    console.error(err);
+    document.getElementById("statusText").textContent =
+      "Erro ao carregar data/eventos-2027.json.";
   }
 }
 
