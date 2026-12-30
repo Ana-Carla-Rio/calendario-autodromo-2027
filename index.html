@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Calendário Interlagos 2027</title>
+  <title>Calendário Interlagos 2027 - Pista Oficial</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -15,100 +15,98 @@
         </button>
         <div class="brand">
           <span class="brand-title">Interlagos 2027</span>
-          <span class="brand-sub">Pista Oficial</span>
+          <span class="brand-sub">Pista Oficial · Grade Editorial</span>
         </div>
       </div>
 
-      <div class="search-box">
-        <input
-          id="searchInput"
-          type="search"
-          placeholder="Buscar evento (ex.: F1, Lollapalooza, Stock Car)..."
-          autocomplete="off"
-        />
+      <div class="month-nav">
+        <button id="prevMonth" class="nav-arrow" type="button" aria-label="Mês anterior">&larr;</button>
+        <h1 id="currentMonthLabel" class="current-month-label">Janeiro 2027</h1>
+        <button id="nextMonth" class="nav-arrow" type="button" aria-label="Próximo mês">&rarr;</button>
       </div>
 
       <div class="topbar-right">
+        <input
+          id="searchInput"
+          class="search-input"
+          type="search"
+          placeholder="Buscar evento..."
+          autocomplete="off"
+        />
         <a class="btn-download" href="calendar/interlagos-2027.ics" download>
-          Baixar .ics
+          .ics
         </a>
       </div>
     </header>
 
     <div class="layout">
       <aside id="sidebar" class="sidebar">
-        <nav class="nav-section">
-          <p class="nav-label">Visualização</p>
-          <button class="nav-item active" data-view="todos" type="button">
-            Todos os eventos
-            <span class="badge" id="count-todos">0</span>
-          </button>
-          <button class="nav-item" data-view="mes" type="button">
-            Por mês
-          </button>
-        </nav>
+        <section class="side-section">
+          <p class="side-label">Meses (2027)</p>
+          <div id="monthList" class="month-list"></div>
+        </section>
 
-        <nav class="nav-section">
-          <p class="nav-label">Categorias</p>
-          <button class="nav-item cat-filter active" data-cat="Todas" type="button">
-            <span class="dot dot-todas"></span>
-            Todas
+        <section class="side-section">
+          <p class="side-label">Categorias</p>
+          <button class="cat-btn active" data-cat="Todas" type="button">
+            <span class="dot dot-todas"></span> Todas
           </button>
-          <button class="nav-item cat-filter" data-cat="Automobilismo" type="button">
-            <span class="dot dot-auto"></span>
-            Automobilismo
+          <button class="cat-btn" data-cat="Automobilismo" type="button">
+            <span class="dot dot-auto"></span> Automobilismo
           </button>
-          <button class="nav-item cat-filter" data-cat="Festival / Show" type="button">
-            <span class="dot dot-festival"></span>
-            Festivais / Shows
+          <button class="cat-btn" data-cat="Festival / Show" type="button">
+            <span class="dot dot-festival"></span> Festivais / Shows
           </button>
-          <button class="nav-item cat-filter" data-cat="Festival" type="button">
-            <span class="dot dot-moto"></span>
-            Festivais temáticos
+          <button class="cat-btn" data-cat="Festival" type="button">
+            <span class="dot dot-moto"></span> Festivais temáticos
           </button>
-          <button class="nav-item cat-filter" data-cat="Track Day / Evento" type="button">
-            <span class="dot dot-track"></span>
-            Track Day / Eventos
+          <button class="cat-btn" data-cat="Track Day / Evento" type="button">
+            <span class="dot dot-track"></span> Track Day / Evento
           </button>
-          <button class="nav-item cat-filter" data-cat="Locação / Pista" type="button">
-            <span class="dot dot-locacao"></span>
-            Locação / Pista
+          <button class="cat-btn" data-cat="Locação / Pista" type="button">
+            <span class="dot dot-locacao"></span> Locação / Pista
           </button>
-          <button class="nav-item cat-filter" data-cat="Feriado" type="button">
-            <span class="dot dot-feriado"></span>
-            Feriados
+          <button class="cat-btn" data-cat="Feriado" type="button">
+            <span class="dot dot-feriado"></span> Feriado
           </button>
-        </nav>
+        </section>
       </aside>
 
       <main class="content">
-        <section class="summary-bar">
-          <div>
-            <h1 id="pageTitle">Todos os eventos de 2027</h1>
-            <p id="statusText" class="status-text">Carregando calendário...</p>
-          </div>
-          <div class="month-picker-wrap">
-            <label for="monthSelect">Mês:</label>
-            <select id="monthSelect">
-              <option value="todos">Todos os meses</option>
-              <option value="01">Janeiro</option>
-              <option value="02">Fevereiro</option>
-              <option value="03">Março</option>
-              <option value="04">Abril</option>
-              <option value="05">Maio</option>
-              <option value="06">Junho</option>
-              <option value="07">Julho</option>
-              <option value="08">Agosto</option>
-              <option value="09">Setembro</option>
-              <option value="10">Outubro</option>
-              <option value="11">Novembro</option>
-              <option value="12">Dezembro</option>
-            </select>
-          </div>
-        </section>
+        <div class="calendar-meta">
+          <span id="statusText" class="status-text">Carregando calendário...</span>
+          <span class="legend-hint">Clique em qualquer faixa para ver os detalhes do período.</span>
+        </div>
 
-        <section id="eventsContainer" class="events-grid"></section>
+        <div class="calendar-scroll">
+          <div class="calendar-board">
+            <div class="weekdays">
+              <div>Seg</div>
+              <div>Ter</div>
+              <div>Qua</div>
+              <div>Qui</div>
+              <div>Sex</div>
+              <div>Sáb</div>
+              <div>Dom</div>
+            </div>
+            <div id="calendarGrid" class="calendar-grid"></div>
+          </div>
+        </div>
       </main>
+    </div>
+  </div>
+
+  <!-- Modal de detalhes do evento -->
+  <div id="eventModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-top">
+        <span id="modalChip" class="chip"></span>
+        <button id="closeModal" class="icon-btn" type="button" aria-label="Fechar">&times;</button>
+      </div>
+      <h2 id="modalTitle" class="modal-title"></h2>
+      <p id="modalDates" class="modal-info"></p>
+      <p id="modalDuration" class="modal-info"></p>
     </div>
   </div>
 
